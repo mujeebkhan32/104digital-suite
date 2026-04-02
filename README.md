@@ -50,7 +50,17 @@ A comprehensive business operations platform built for **104Digital**, a Melbour
 
 ---
 
-## 💻 Run Locally
+## � GitHub Pages deployment
+
+This repo is configured to deploy to GitHub Pages automatically on `main`.
+The workflow lives in `.github/workflows/pages.yml`, and it builds the site using `npm run build` with `VITE_BASE_URL=/104digital-suite/`.
+
+The workflow also supports manual deploys with a `branch` input using GitHub Actions `workflow_dispatch`.
+To use GitHub Pages deploys, enable Pages in your repository settings and point the source to the GitHub Actions deployment artifact.
+
+---
+
+## �💻 Run Locally
 
 ```bash
 # Install dependencies
@@ -64,6 +74,68 @@ npm run build
 
 # Preview production build
 npm run preview
+```
+
+## 🔐 Supabase + OpenAI setup
+
+1. Copy `.env.example` to `.env`.
+2. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `OPENAI_API_KEY`.
+3. Use Netlify or `netlify dev` to run the AI proposal function locally.
+
+### Supabase table schema
+
+Create these tables in Supabase SQL editor:
+
+```sql
+create table leads (
+  id uuid primary key default uuid_generate_v4(),
+  owner_id uuid references auth.users(id),
+  name text not null,
+  company text,
+  stage text,
+  value text,
+  last_activity text,
+  created_at timestamp with time zone default now()
+);
+
+create table proposals (
+  id uuid primary key default uuid_generate_v4(),
+  owner_id uuid references auth.users(id),
+  title text not null,
+  content text,
+  client text,
+  score int,
+  created_at timestamp with time zone default now()
+);
+
+create table upwork_accounts (
+  id uuid primary key default uuid_generate_v4(),
+  owner_id uuid references auth.users(id),
+  upwork_account_id text not null,
+  display_name text,
+  handle text,
+  status text,
+  connected boolean default false,
+  connects_left int default 0,
+  leads_pending int default 0,
+  last_sync text,
+  access_token text,
+  refresh_token text,
+  token_expires_at timestamp with time zone,
+  created_at timestamp with time zone default now()
+);
+```
+
+Then add row-level security policies for authenticated access:
+
+```sql
+alter table leads enable row level security;
+create policy "select own leads" on leads for select using (owner_id = auth.uid());
+create policy "insert own leads" on leads for insert with check (owner_id = auth.uid());
+
+alter table proposals enable row level security;
+create policy "select own proposals" on proposals for select using (owner_id = auth.uid());
+create policy "insert own proposals" on proposals for insert with check (owner_id = auth.uid());
 ```
 
 ---
